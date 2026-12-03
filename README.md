@@ -75,6 +75,10 @@ shortened so columns no longer overlap; hero source lines are truncated
 before they can run under the verification badge; and the DATE CHECK box
 was corrected (Buffett died Tuesday 1 Dec, not Monday).
 
+In-window rebuild: a pre-open draft (session started 05:53 WIB, before
+the 07:00 WIB opening) was set aside untouched and never submitted; every
+file in this repository was written fresh in the in-window session.
+
 ## Entry
 
 - Competition: [news-image-20261203 on make.fun](https://make.fun/bounty/news-image-20261203)
