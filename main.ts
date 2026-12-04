@@ -1,51 +1,48 @@
-// Entry program for news-image-20261203: copies the pre-built front page
-// (entry.png, 1024x1024, under 1 MiB) to $MAKEFUN_OUTPUT_DIR/entry.png
-// and prints a gate-limit check. Node 22, standard library only.
+// news-image-20261203 v2 entry program.
+// The front page is rendered at build time (compose.py) into entry.png;
+// this program only places that exact file at $MAKEFUN_OUTPUT_DIR/entry.png
+// and verifies it against the competition gate: PNG or JPEG, at most
+// 1 MiB, at most 1024x1024. Node 22, standard library only. It runs
+// twice in grading, so the two runs must be byte-identical: a plain copy
+// of a fixed file always is, and we check it rather than assume it.
 import { copyFileSync, mkdirSync, readFileSync, statSync } from "node:fs";
 import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
 
 const here = dirname(fileURLToPath(import.meta.url));
-const src = join(here, "entry.png");
-const outDir = process.env.MAKEFUN_OUTPUT_DIR || "/output";
-const out = join(outDir, "entry.png");
+const source = join(here, "entry.png");
+const outDir = process.env.MAKEFUN_OUTPUT_DIR ?? "/output";
+const target = join(outDir, "entry.png");
 
 mkdirSync(outDir, { recursive: true });
-copyFileSync(src, out);
+copyFileSync(source, target);
 
-// The two runs the grader performs must produce identical bytes, so the
-// program itself refuses to report success if the copy differs at all.
-const srcBytes = readFileSync(src);
-const outBytes = readFileSync(out);
+const srcBytes = readFileSync(source);
+const outBytes = readFileSync(target);
 if (!srcBytes.equals(outBytes)) {
-  console.error("entry.png FAIL: output copy differs from source");
+  console.error("entry.png FAIL: copied bytes differ from entry.png");
   process.exit(1);
 }
 
-const bytes = statSync(out).size;
-const buf = readFileSync(out);
-const isPng = buf.length > 24 && buf[0] === 0x89 && buf[1] === 0x50 &&
-  buf[2] === 0x4e && buf[3] === 0x47;
-const isJpeg = buf.length > 2 && buf[0] === 0xff && buf[1] === 0xd8;
-let width = 0;
-let height = 0;
-if (isPng) {
-  width = buf.readUInt32BE(16);
-  height = buf.readUInt32BE(20);
-}
-const okSize = bytes <= 1048576;
-const okDims = width > 0 && width <= 1024 && height > 0 && height <= 1024;
-const okType = isPng || isJpeg;
-if (okSize && okDims && okType) {
-  console.log(
-    `entry.png OK: ${bytes} bytes, ${width}x${height}, ` +
-    `${isPng ? "PNG" : "JPEG"}, within the gate limits`,
-  );
+const size = statSync(target).size;
+const head = readFileSync(target);
+const png = head.length > 24 && head[0] === 0x89 && head[1] === 0x50 &&
+  head[2] === 0x4e && head[3] === 0x47;
+const jpeg = head.length > 2 && head[0] === 0xff && head[1] === 0xd8;
+const width = png ? head.readUInt32BE(16) : 0;
+const height = png ? head.readUInt32BE(20) : 0;
+const kind = png ? "PNG" : jpeg ? "JPEG" : "unknown";
+const fitsSize = size <= 1048576;
+const fitsDims = width > 0 && width <= 1024 && height > 0 && height <= 1024;
+const knownType = png || jpeg;
+
+if (fitsSize && fitsDims && knownType) {
+  console.log(`entry.png OK: ${size} bytes, ${width}x${height}, ${kind}`);
 } else {
   console.error(
-    `entry.png FAIL: ${bytes} bytes, ${width}x${height}, ` +
-    `type=${isPng ? "PNG" : isJpeg ? "JPEG" : "unknown"} ` +
-    `(size<=1048576: ${okSize}, dims<=1024x1024: ${okDims}, known type: ${okType})`,
+    `entry.png FAIL: ${size} bytes, ${width}x${height}, type=${kind} ` +
+    `(size<=1048576: ${fitsSize}, dims<=1024x1024: ${fitsDims}, ` +
+    `known type: ${knownType})`,
   );
   process.exit(1);
 }
